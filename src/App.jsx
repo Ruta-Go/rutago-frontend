@@ -13,6 +13,7 @@ import Dashboard from "./pages/Dashboard/Dashboard";
 import Pasajeros from "./pages/Pasajeros/Pasajeros";
 import Conductores from "./pages/Conductores/Conductores";
 import Vehiculos from "./pages/Vehiculos/Vehiculos";
+import FlotaMapaPage from "./pages/Vehiculos/FlotaMapaPage";
 import Barrios from "./pages/Barrios/Barrios";
 import Comunas from "./pages/Comunas/Comunas";
 import Rutas from "./pages/Rutas/Rutas";
@@ -64,10 +65,14 @@ export default function App() {
         const response = await usuariosService.verificarToken();
 
         if (response.success && response.usuario) {
+          const usuario = response.usuario;
           const userActualizado = {
-            ...user,
-            token,
-            usuario: response.usuario,
+            id: usuario.id,
+            nombres: usuario.nombres,
+            apellidos: usuario.apellidos,
+            correo: usuario.correo,
+            rolId: usuario.rolId ?? usuario.rol?.id,
+            rol: usuario.rol ?? { id: usuario.rolId },
           };
           localStorage.setItem("rutago_user", JSON.stringify(userActualizado));
           setUser(userActualizado);
@@ -75,6 +80,7 @@ export default function App() {
       } catch (error) {
         console.error("Token inválido o expirado:", error);
         localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
         localStorage.removeItem("rutago_user");
         setUser(null);
       } finally {
@@ -172,6 +178,14 @@ export default function App() {
                   element={
                     <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.ENTIDAD]}>
                       <Vehiculos />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/vehiculos/mapa"
+                  element={
+                    <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.ENTIDAD]}>
+                      <FlotaMapaPage />
                     </ProtectedRoute>
                   }
                 />

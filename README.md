@@ -1,7 +1,7 @@
 # 🚍 [**RutaGo**](https://rutago.seminario1.eleueleo.com/) - Frontend
 
-![React](https://img.shields.io/badge/React-18-61DAFB?style=flat&logo=react)
-![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat&logo=vite)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat&logo=vite)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES6-F7DF1E?style=flat&logo=javascript)
 ![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?style=flat&logo=leaflet)
 ![Axios](https://img.shields.io/badge/Axios-1.7-5A29E4?style=flat&logo=axios)
@@ -88,8 +88,10 @@ RutaGo busca solucionar esta problemática mediante una plataforma moderna, senc
 
 - ✅ Registro
 - ✅ Inicio de sesión
-- ✅ Cerrar sesión
+- ✅ Cerrar sesión (borra access, refresh y perfil local)
 - ✅ Gestión de perfil
+- ✅ Recuperación y restablecimiento de contraseña con token
+- ✅ Cambio de contraseña autenticado desde el perfil
 
 #### Pasajeros
 
@@ -111,12 +113,14 @@ RutaGo busca solucionar esta problemática mediante una plataforma moderna, senc
 - ✅ Gestión de Entidades
 - ✅ Gestión de Pasajeros
 
+### ✅ Tiempo real y notificaciones
+
+- ✅ Seguimiento GPS del viaje en tiempo real
+- ✅ Notificaciones internas automáticas
+
 ### 🚧 En desarrollo
 
-- ⏳ Recuperación de contraseña
-- ⏳ Seguimiento GPS en tiempo real
-- ⏳ Estado de buses
-- ⏳ Notificaciones automáticas
+- ⏳ Vista de flota / estado de buses
 
 ---
 
@@ -128,7 +132,10 @@ Crear archivo `.env` en la raíz:
 
 ```env
 VITE_API_URL=http://localhost:8082/api
+VITE_OSRM_URL=https://router.project-osrm.org
 ```
+
+En CI, el workflow genera `.env.production` con los secrets `BACKEND_URL`, `OSRM_URL` y `SSH_PORT`; ese archivo no se versiona.
 
 ---
 
@@ -140,6 +147,7 @@ VITE_API_URL=http://localhost:8082/api
 npm run dev
 npm run build    # construir para produccion
 npm run preview  # vista previa de la build
+npm run lint     # ESLint (0 errores; warnings no bloqueantes)
 ```
 
 ---
@@ -177,8 +185,8 @@ rutago-frontend/
 │   │   ├── Sidebar/
 │   │   └── TableToolbar/
 │   ├── config/             # Config (roles, constantes)
-│   ├── context/            # React Context (LayoutContext)
-│   ├── hooks/              # Custom hooks (useAuth)
+│   ├── context/            # React Context (LayoutContext + layout-context)
+│   ├── hooks/              # Custom hooks (useAuth, useLayout)
 │   ├── pages/
 │   │   ├── AccesoDenegado/
 │   │   ├── Barrios/
@@ -196,7 +204,7 @@ rutago-frontend/
 │   │   ├── Horarios/
 │   │   ├── Login/
 │   │   ├── Pasajeros/
-│   │   ├── Perfil/
+│   │   ├── Perfil/         # Incluye CambiarContrasena.jsx
 │   │   ├── RecuperarPassword/
 │   │   ├── Registro/
 │   │   ├── Rutas/
@@ -212,7 +220,6 @@ rutago-frontend/
 │   └── main.jsx            # Punto de entrada
 ├── index.html
 ├── .env.example
-├── .env.production
 ├── .gitignore
 ├── eslint.config.js
 ├── package.json
@@ -319,7 +326,7 @@ Cada ruta verifica el rol mediante el componente `ProtectedRoute` con la prop `a
 | Home (público)        | ✅     |
 | Login                 | ✅     |
 | Registro              | ✅     |
-| Recuperar contraseña  | ⏳     |
+| Recuperar/restablecer contraseña | ✅ |
 | Dashboard por rol     | ✅     |
 | Acceso Denegado (403) | ✅     |
 | Perfil                | ✅     |
@@ -332,6 +339,7 @@ Cada ruta verifica el rol mediante el componente `ProtectedRoute` con la prop `a
 | Entidades CRUD        | ✅     |
 | Horarios CRUD         | ✅     |
 | Viajes                | ✅     |
+| Mapa del viaje con ubicación en vivo | ✅ |
 | Usuarios CRUD         | ✅     |
 
 ---
@@ -353,10 +361,15 @@ Cada ruta verifica el rol mediante el componente `ProtectedRoute` con la prop `a
 
 ## 🔗 URLs desplegadas
 
-| Servicio | URL                                        |
-| -------- | ------------------------------------------ |
-| Frontend | https://rutago.seminario1.eleueleo.com/    |
-| Backend  | https://rutago.seminario1.eleueleo.com/api |
+| Servicio            | URL                                                  | Verificación                 |
+| ------------------- | ---------------------------------------------------- | ---------------------------- |
+| Frontend (VPS)      | https://rutago.seminario1.eleueleo.com/              | Dominio vencido (Hostinger) — no disponible |
+| Backend (Render)    | https://rutago-backend-a303.onrender.com/api         | `GET /api/ping` → 200          |
+| Backend (VPS, proxy)| https://rutago.seminario1.eleueleo.com/api           | Dominio vencido (Hostinger) — no disponible |
+
+Nota: el dominio rutago.seminario1.eleueleo.com responde con la página de dominio vencido de Hostinger, por lo que los 4 checks funcionales de Fase 2 no se pueden ejecutar en vivo hasta renovarlo o publicar otra URL.
+
+En local configura `VITE_API_URL=http://localhost:8082/api`. El cliente usa `/api` por defecto sólo cuando el frontend y el backend están detrás del mismo proxy (VPS).
 
 ---
 
@@ -452,22 +465,22 @@ Herramienta utilizada:
 - Datos reales de Buenaventura (12 comunas, 104 barrios).
 - API REST con paginación, búsqueda y ordenamiento.
 - Migraciones con Sequelize (estructura + catálogos).
+- Mapa del viaje conectado al WebSocket autenticado del backend: muestra la posición inicial leída de `GET /vehiculos/:id/ubicacion` y actualiza el marcador con eventos `ubicacion` reales. Si no hay coordenadas o el socket no conecta, no muestra un vehículo inventado.
+- Campana de notificaciones en el `Navbar`: consulta `GET /api/notificaciones`, permite `PATCH /api/notificaciones/:id/leida` y recarga la lista con los eventos WS `notificacion` / `notificacion_leida`. El contador sale sólo de registros reales.
+- Mapa de flota en `/vehiculos/mapa`: posiciones iniciales de `GET /vehiculos`, actualizaciones `ubicacion` por salas `vehiculo:<id>` y listado lateral con estado real. Los marcadores verdes son eventos WS; los grises son el último dato del REST.
 
 ---
 
 ## 🚧 En desarrollo
 
-- Recuperación de contraseña (frontend).
-- PostGIS y geometrías espaciales.
-- Ubicación GPS en tiempo real.
+- Geometrías PostGIS de comunas/barrios: el backend ya las consulta cuando la extensión existe, pero falta la capa visual dedicada.
 
 ---
 
 ## 📌 Pendiente
 
-- Seguimiento GPS en tiempo real.
-- Estado de buses en tiempo real.
-- Notificaciones automáticas.
+- Push/correo externo: requiere credenciales de proveedor; las notificaciones internas web y móvil ya funcionan.
+- Renovar el dominio del frontend para ejecutar los checks en vivo de Fase 2.
 
 ---
 
@@ -506,12 +519,18 @@ Proyecto académico desarrollado con fines educativos para la asignatura Seminar
 
 ---
 
+## 🧪 Evidencia de cierre (Sprint 4)
+
+- [x] `npm run lint` → 0 errores, 14 warnings no bloqueantes de `exhaustive-deps`.
+- [x] `npx vite build --outDir <ruta-temporal>` → compila 2002 módulos sin errores (mapa de viaje, campana y mapa de flota).
+- [x] `git push origin main` desde `rutago-frontend`: `d63db00`, `e52d5a5`, `903cefa` y documentación asociada.
+- [x] Logout limpia `token`, `refreshToken` y `rutago_user`; `ProtectedRoute` exige sesión **y** perfil válido.
+- [ ] Verificación manual en vivo de los 4 checks de Fase 2: bloqueada porque el dominio del frontend está vencido.
+
+---
+
 <a id="repositorios"></a>
 
 # 🔗 Repositorios
 
-[**Backend**](https://github.com/seminario-actualizacion-1/rutago-backend)
-
-[**Trello**](https://trello.com/b/zR4MFcBH)
-
-prueba de integracion github slack
+[**SPRINTS.md**](SPRINTS.md) · [**Backend**](https://github.com/Ruta-Go/rutago-backend) · [**Móvil**](https://github.com/Ruta-Go/rutago-mobile) · [**Trello**](https://trello.com/b/zR4MFcBH)
